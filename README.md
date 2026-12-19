@@ -20,6 +20,28 @@ OpenRazer tools didn't work like I wanted to so I made my own script to interact
 
 Run the usbreset.c program if your device starts acting weird.
 
+## Default mapping
+
+Buttons 1-9 type their own digit, button 10 types `0`, and buttons 12-15 type
+the shifted digits `@`, `#`, `$`, `%`. The thumb D-pad types the arrow keys,
+oriented to the thumb: forward is Up, toward the pinky side is Right. Diagonal
+positions emit both arrows together (e.g. forward+right = Up+Right). D-pad
+and numbered buttons are held down for as long as the button is pressed, so
+movement/actions are continuous in games; the thumb top and bottom buttons
+emit a single tap.
+The thumb top button types Escape and the thumb bottom button types Tab.
+
+Button 11 is a modifier: on its own it produces nothing, but while it is held
+other buttons are emitted with CTRL added (11 + button 1 = Ctrl+1,
+11 + button 12 = Ctrl+@). The D-pad is exempt and always emits plain arrows.
+It is implemented in software; see `MODIFIER_KEY`, `MODIFIER_KEYCODE` and
+`MODIFIER_EXEMPT_KEYS` in `output.py`.
+
+The device's onboard keymaps and keymap indicator lights are not used. This
+app detaches the kernel driver, reads the raw button reports and generates its
+own uinput events, so the lights remain in whatever state the firmware left
+them.
+
 ## Configuration
 
 #### 1. Map values in `remap.py`. 

@@ -22,10 +22,12 @@ hardware_mapping_normal = {
   0x19:"15",
   # thumb keys
   0x2c:THUMB_BOTTOM_BUTTON_NAME,
-  0x50:"up",
-  0x52:"right",
-  0x4f:"down",
-  0x51:"left"
+  # D-pad orientation is relative to the thumb resting on it: pressing
+  # forward is "up", toward the pinky side is "right".
+  0x52:"up",
+  0x4f:"right",
+  0x51:"down",
+  0x50:"left"
 }
 
 hardware_mapping_special = {

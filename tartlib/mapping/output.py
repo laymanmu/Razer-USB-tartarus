@@ -14,6 +14,24 @@ MEAN_COMBOS = "press_combo_space"
 MEAN_FUNC = "press_function"
 
 
+# Button 11 is a modifier: while it is held, every other button's output is
+# emitted with CTRL added. On its own it produces nothing.
+MODIFIER_KEY = "11"
+MODIFIER_KEYCODE = uinput.KEY_LEFTCTRL
+
+# The D-pad can report two directions at once when the stick is at an angle.
+DPAD_KEYS = ("up", "right", "down", "left")
+
+# Numbered buttons are held down while pressed, like the D-pad (11 is the
+# modifier and is not an output itself).
+NUMBER_KEYS = ("1", "2", "3", "4", "5", "6", "7", "8", "9", "10",
+               "12", "13", "14", "15")
+HOLD_KEYS = DPAD_KEYS + NUMBER_KEYS
+
+# These keys always emit their normal output, even while 11 is held.
+MODIFIER_EXEMPT_KEYS = DPAD_KEYS
+
+
 CharMeaning = collections.namedtuple('CharMeaning', ['kind', 'args'])
 
 
@@ -107,7 +125,17 @@ mapping_meaning = {
   "egal": CharMeaning(MEAN_PRESSU, u"="),
   "deux points": CharMeaning(MEAN_PRESSU, u":"),
   "exclamation": CharMeaning(MEAN_PRESSU, u"!"),
-  "u accent": CharMeaning(MEAN_PRESSU, u"ù")
+  "u accent": CharMeaning(MEAN_PRESSU, u"ù"),
+
+  # shifted digits used by the simple number mapping
+  "at":      CharMeaning(MEAN_COMBO, [uinput.KEY_LEFTSHIFT, uinput.KEY_2]),
+  "hash":    CharMeaning(MEAN_COMBO, [uinput.KEY_LEFTSHIFT, uinput.KEY_3]),
+  "dollar":  CharMeaning(MEAN_COMBO, [uinput.KEY_LEFTSHIFT, uinput.KEY_4]),
+  "percent": CharMeaning(MEAN_COMBO, [uinput.KEY_LEFTSHIFT, uinput.KEY_5]),
+
+  # thumb buttons
+  "escape": CharMeaning(MEAN_PRESS, uinput.KEY_ESC),
+  "tab":    CharMeaning(MEAN_PRESS, uinput.KEY_TAB)
 
 }
 

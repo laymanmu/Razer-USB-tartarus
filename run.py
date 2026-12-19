@@ -9,6 +9,7 @@ PRODUCT_ID = 0x0208   # Tartarus Chroma
 
 
 dev = None
+processor = None
 interface_claimed = False
 detached = False
 
@@ -37,6 +38,13 @@ try:
       break
 
 finally:
+  # Never leave a held key stuck down on exit.
+  if processor is not None:
+    try:
+      processor.simulator.release_held()
+    except Exception as e:
+      print("Could not release held keys cleanly: %s" % e)
+
   # Only reattach the driver if we actually detached it, and never let a
   # cleanup failure hide the original exception.
   if interface_claimed:

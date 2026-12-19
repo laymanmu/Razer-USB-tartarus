@@ -29,6 +29,7 @@ class TartDataProcessor():
     # packet is HARDWARE_MAPPING_RELEASE_COMBO, but shorter reads are fine too.
     if not any(data):
       debugMessage( "User released all buttons" )
+      self.simulator.release_held()
       self.old_presses = ""
       return 0
 
@@ -55,6 +56,7 @@ class TartDataProcessor():
     # check for exit command
     if pressed_keys == self.EXIT_COMMAND:
       debugMessage( "Exit command.." )
+      self.simulator.release_held()
       return -1
 
     # handle state change here?
@@ -63,8 +65,10 @@ class TartDataProcessor():
       debugMessage("Found state in mapping :) state:")
       debugMessage( state )
 
-    # handle key presses
-    self.simulator.simulate(pressed_keys)
+    # Only emit on state changes: the device may send repeated identical
+    # reports while a button is held.
+    if pressed_keys != self.old_presses:
+      self.simulator.simulate(pressed_keys)
 
     # save old key presses
     self.old_presses = pressed_keys

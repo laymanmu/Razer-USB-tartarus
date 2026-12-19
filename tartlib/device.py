@@ -14,42 +14,125 @@ class DeviceSimulator():
   def __init__(self):
 
     self.device = uinput.Device(SIMULATE_KEYS)
+    # D-pad and numbered buttons are held down while pressed, so games see
+    # continuous input instead of a single tap.
+    self.held_keys = set()
+
+
+  def release_held(self):
+    """ Release every key currently held down """
+
+    if self.held_keys:
+      for code in self.held_keys:
+        self.device.emit(code, 0, syn=False)
+      self.device.syn()
+      self.held_keys.clear()
 
 
   def simulate(self, pressed_keys):
-    if pressed_keys in remap_config:
+    """ Emit output for the keys currently held.
 
+        An exact entry in remap_config keeps the old combination behaviour.
+        Otherwise each key is mapped on its own, with the held modifier added
+        to every output. """
+
+    # Split both separators: '-' joins keys from different report bytes,
+    # '+' joins keys reported together in the special byte (e.g. 11+ttop).
+    keys = [key for token in pressed_keys.split('-')
+                 for key in token.split('+') if key]
+
+    # Explicit multi-key combinations keep working. Single keys and anything
+    # involving a holdable button use the keydown/keyup handling below.
+    if len(keys) > 1 and pressed_keys in remap_config:
       debugMessage( "Found keys in remap config" )
-      mapped_to = remap_config[pressed_keys]
+      self._simulate_value(remap_config[pressed_keys])
+      return
 
-      if mapped_to in mapping_meaning:
-        meaning = mapping_meaning[mapped_to]
-        
-        if meaning.kind == MEAN_PRESS:
-          self.device.emit_click(meaning.args)
+    use_modifier = MODIFIER_KEY in keys
+    if use_modifier:
+      keys.remove(MODIFIER_KEY)
 
-        elif meaning.kind == MEAN_PRESSU:
-          self.press_unicode(meaning.args)
+    # Holdable buttons emit keydown once and keyup on release. The wanted set
+    # includes CTRL when the modifier is held, so adding/removing 11 changes
+    # modifiers without releasing the underlying key.
+    hold_keys = [key for key in keys if key in HOLD_KEYS]
+    wanted = set()
+    for key in hold_keys:
+      modified = use_modifier and key not in MODIFIER_EXEMPT_KEYS
+      wanted.update(self._event_codes(remap_config.get(key), modified))
 
-        elif meaning.kind == MEAN_COMBO:
-          self.press_combo(meaning.args)
+    for code in self.held_keys - wanted:
+      self.device.emit(code, 0, syn=False)
+    for code in wanted - self.held_keys:
+      self.device.emit(code, 1, syn=False)
+    if self.held_keys != wanted:
+      self.device.syn()
+      self.held_keys = wanted
+      debugMessage( "Held keys: %s" % '+'.join(hold_keys) )
 
-        elif meaning.kind == MEAN_COMBOS:
-          self.press_combo(meaning.args, press_space = True)
+    keys = [key for key in keys if key not in HOLD_KEYS]
 
-        elif meaning.kind == MEAN_FUNC:
-          # custom stuff
-          if meaning.args == "do cool stuff":
-            debugMessage("Triggered custom function")
+    for key in keys:
+      if key not in remap_config:
+        debugMessage( "Could not find key in mapping: %s" % key )
+        continue
+      modified = use_modifier and key not in MODIFIER_EXEMPT_KEYS
+      self._simulate_value(remap_config[key], with_modifier=modified)
 
-        else:
-         debugMessage( "Could not interpret meaning" )
 
+  def _event_codes(self, mapped_to, with_modifier=False):
+    """ Key codes for a plain key or combo meaning, empty for other kinds """
+
+    if mapped_to not in mapping_meaning:
+      return []
+    meaning = mapping_meaning[mapped_to]
+    if meaning.kind == MEAN_PRESS:
+      codes = [meaning.args]
+    elif meaning.kind in (MEAN_COMBO, MEAN_COMBOS):
+      codes = list(meaning.args)
+    else:
+      return []
+    if with_modifier:
+      codes = [MODIFIER_KEYCODE] + codes
+    return codes
+
+
+  def _simulate_value(self, mapped_to, with_modifier=False):
+    if mapped_to not in mapping_meaning:
+      debugMessage( "Key mapped but is not assigned meaning :(" )
+      return
+
+    meaning = mapping_meaning[mapped_to]
+
+    if meaning.kind == MEAN_PRESS:
+      if with_modifier:
+        self.device.emit_combo([MODIFIER_KEYCODE, meaning.args])
       else:
-        debugMessage( "Key mapped but is not assigned meaning :(" )
+        self.device.emit_click(meaning.args)
+
+    elif meaning.kind == MEAN_PRESSU:
+      # Unicode entry already uses ctrl+shift+u, so the modifier is ignored.
+      self.press_unicode(meaning.args)
+
+    elif meaning.kind == MEAN_COMBO:
+      combo = list(meaning.args)
+      if with_modifier:
+        combo = [MODIFIER_KEYCODE] + combo
+      self.press_combo(combo)
+
+    elif meaning.kind == MEAN_COMBOS:
+      combo = list(meaning.args)
+      if with_modifier:
+        combo = [MODIFIER_KEYCODE] + combo
+      self.press_combo(combo, press_space = True)
+
+    elif meaning.kind == MEAN_FUNC:
+      # custom stuff
+      if meaning.args == "do cool stuff":
+        debugMessage("Triggered custom function")
 
     else:
-      debugMessage( "Could not find key combination in mapping" )
+      debugMessage( "Could not interpret meaning" )
 
 
   def press_unicode(self, uni_character):
@@ -63,7 +146,7 @@ class DeviceSimulator():
 
     # enter
     self.device.emit_click(uinput.KEY_ENTER)
-    
+
 
   def press_combo(self, combo, press_space = False):
 
