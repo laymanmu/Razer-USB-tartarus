@@ -15,18 +15,21 @@ class DeviceSimulator():
 
     self.device = uinput.Device(SIMULATE_KEYS)
     # D-pad and numbered buttons are held down while pressed, so games see
-    # continuous input instead of a single tap.
-    self.held_keys = set()
+    # continuous input instead of a single tap. Keep the keys in the order
+    # they were pressed: a set would randomize e.g. Shift and 2, typing `2`
+    # before the Shift that should turn it into `@`.
+    self.held_keys = []
 
 
   def release_held(self):
     """ Release every key currently held down """
 
     if self.held_keys:
-      for code in self.held_keys:
+      # Reverse order so modifiers stay down until after the keys they modify.
+      for code in reversed(self.held_keys):
         self.device.emit(code, 0, syn=False)
       self.device.syn()
-      self.held_keys.clear()
+      self.held_keys = []
 
 
   def simulate(self, pressed_keys):
@@ -52,19 +55,27 @@ class DeviceSimulator():
     if use_modifier:
       keys.remove(MODIFIER_KEY)
 
-    # Holdable buttons emit keydown once and keyup on release. The wanted set
+    # Holdable buttons emit keydown once and keyup on release. The wanted list
     # includes CTRL when the modifier is held, so adding/removing 11 changes
-    # modifiers without releasing the underlying key.
+    # modifiers without releasing the underlying key. Order is significant:
+    # Shift must go down before the digit it shifts, and come up after it.
     hold_keys = [key for key in keys if key in HOLD_KEYS]
-    wanted = set()
+    wanted = []
+    wanted_codes = set()
     for key in hold_keys:
       modified = use_modifier and key not in MODIFIER_EXEMPT_KEYS
-      wanted.update(self._event_codes(remap_config.get(key), modified))
+      for code in self._event_codes(remap_config.get(key), modified):
+        if code not in wanted_codes:
+          wanted_codes.add(code)
+          wanted.append(code)
 
-    for code in self.held_keys - wanted:
-      self.device.emit(code, 0, syn=False)
-    for code in wanted - self.held_keys:
-      self.device.emit(code, 1, syn=False)
+    old_keys = set(self.held_keys)
+    for code in reversed(self.held_keys):
+      if code not in wanted_codes:
+        self.device.emit(code, 0, syn=False)
+    for code in wanted:
+      if code not in old_keys:
+        self.device.emit(code, 1, syn=False)
     if self.held_keys != wanted:
       self.device.syn()
       self.held_keys = wanted
