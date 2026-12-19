@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+import signal
 import usb.core
 
 from tartlib.usbkernel import getDevice, claimInterface, releaseDevice
@@ -8,10 +9,17 @@ VENDOR_ID = 0x1532    # Razer
 PRODUCT_ID = 0x0208   # Tartarus Chroma
 
 
+def request_shutdown(signum, frame):
+  """ Let SIGTERM from a service manager exit through the same cleanup path """
+  raise KeyboardInterrupt
+
+
 dev = None
 processor = None
 interface_claimed = False
 detached = False
+
+signal.signal(signal.SIGTERM, request_shutdown)
 
 try:
   # Get the device and claim it from the kernel
@@ -36,6 +44,9 @@ try:
         continue
       print("USB error: %s" % e)
       break
+
+except KeyboardInterrupt:
+  print("Interrupted, shutting down...")
 
 finally:
   # Never leave a held key stuck down on exit.

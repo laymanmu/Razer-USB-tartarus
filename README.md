@@ -6,19 +6,35 @@ OpenRazer tools didn't work like I wanted to so I made my own script to interact
 ## Usage
 * Install dependencies in a virtual environment:
   `python3 -m venv venv && venv/bin/pip install python-uinput pyusb`
-* Grant your user access to the USB device. Either run the script with `sudo venv/bin/python run.py`, or create `/etc/udev/rules.d/99-tartarus.rules` with:
+* USB permissions. Running `sudo venv/bin/python run.py` works with no setup. To run as your normal user (and from the systemd service below), the USB device node must be writable by you. Create a group, add your user to it, then log out and back in (or run `newgrp tartarus`) so the new group membership takes effect:
+
+  ```bash
+  sudo groupadd tartarus
+  sudo usermod -aG tartarus $USER
+  ```
+
+  Then create `/etc/udev/rules.d/99-tartarus.rules`:
 
   ```
-  SUBSYSTEM=="usb", ATTR{idVendor}=="1532", ATTR{idProduct}=="0208", GROUP="<your group>", MODE="0660", TAG+="uaccess"
+  SUBSYSTEM=="usb", ATTR{idVendor}=="1532", ATTR{idProduct}=="0208", GROUP="tartarus", MODE="0660", TAG+="uaccess"
   ```
 
-  then run `sudo udevadm control --reload-rules && sudo udevadm trigger` and replug the device.
+  Apply it with `sudo udevadm control --reload-rules && sudo udevadm trigger`, then replug the device (or reboot). `GROUP`/`MODE` give the group ownership and read/write access to the device node; `TAG+="uaccess"` additionally grants access to whoever is active at the desktop via logind. If you already have a group whose member you are (for example `opentartarus`), use that name in the rule instead of creating `tartarus`.
 * Change configuration, see below
 * Plug in Tartarus, run script:
   `venv/bin/python run.py`
-* If you're done, press 12-13-14-15-[top thumb button] at the same time to quit
+* To quit, hold buttons **12, 13, 14 and 15** together with the **top thumb button** (the small button just above the D-pad, called `ttop` in the config). This shortcut is defined as `HARDWARE_MAPPING_EXIT_COMMAND` in `tartlib/mapping/hardware.py` and is checked before any key output is generated, so nothing gets typed. Ctrl-C, or `systemctl --user stop tartarus.service` when running as a service, do the same thing. See [Quitting](#quitting) below for what happens next.
 
 Run the usbreset.c program if your device starts acting weird.
+
+### Quitting
+
+Quitting only stops the **remapper** — it does not turn the device off. Any held keys are released and the kernel driver is reattached, so the Tartarus immediately works as a normal keyboard again, with no reboot or replug needed.
+
+* **Running manually:** the `venv/bin/python run.py` process exits. Start it again with the same command.
+* **Running as a service:** `tartarus.service` stops. Because it exits successfully and the unit uses `Restart=on-failure`, systemd does not restart it automatically. Start it again with `systemctl --user start tartarus.service`; if it is enabled, it will also start at your next login.
+
+Restarting the app or service after a quit works as expected. If you ever see `Could not release device cleanly` in the console or journal, the kernel driver may still be detached — replug the device or run `usbreset.c` as described above.
 
 ## Default mapping
 
@@ -87,6 +103,45 @@ Use the dictionary `mapping_meaning` to assign meaning to the psuedo values you 
 A full list of input keys can be found here:
 https://github.com/torvalds/linux/blob/master/include/uapi/linux/input-event-codes.h
 If you need additional keys make sure they are included in `SIMULATE_KEYS` in `simulate.py`, or the device simulator won't be able to simulate them.
+
+## Running in the background (systemd user service)
+
+On Omarchy, a user service is the cleanest option: it starts with your session,
+restarts on crashes, and logs output. Create
+`~/.config/systemd/user/tartarus.service`:
+
+```ini
+[Unit]
+Description=Razer Tartarus Chroma remapper
+After=graphical-session.target
+
+[Service]
+Type=simple
+WorkingDirectory=%h/local/src/Razer-USB-tartarus
+ExecStart=%h/local/src/Razer-USB-tartarus/venv/bin/python %h/local/src/Razer-USB-tartarus/run.py
+Restart=on-failure
+RestartSec=2
+
+[Install]
+WantedBy=default.target
+```
+
+Then enable it:
+
+```bash
+systemctl --user daemon-reload
+systemctl --user enable --now tartarus.service
+```
+
+Check with `systemctl --user status tartarus.service` and follow logs with
+`journalctl --user -u tartarus.service -f`. Stop it with
+`systemctl --user stop tartarus.service` and disable autostart with
+`systemctl --user disable --now tartarus.service`.
+
+Both Ctrl-C and `systemctl --user stop` now shut down cleanly: held keys are
+released and the kernel driver is reattached, so the device keeps working as a
+normal keyboard. `Restart=on-failure` means the intentional exit combo won't
+make the service restart; see [Quitting](#quitting) for how to start it again.
 
 ## Stuff
 You can actually to more than with the original Razer software! The original software only allows you to configure one key at a time. But the device supports pressing up to 8 keys at once.
