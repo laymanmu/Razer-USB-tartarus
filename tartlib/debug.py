@@ -1,3 +1,3 @@
 
 def debugMessage(msg):
-  print msg
+  print(msg)

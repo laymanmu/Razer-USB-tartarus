@@ -89,11 +89,6 @@ mapping_meaning = {
   "\"": CharMeaning(MEAN_COMBOS, [uinput.KEY_LEFTSHIFT, uinput.KEY_APOSTROPHE]),
   "'": CharMeaning(MEAN_COMBOS, [uinput.KEY_APOSTROPHE]),
 
-  # examples of normal key presses
- 
-  "up":     CharMeaning(MEAN_PRESS, uinput.KEY_UP),
-  "down":   CharMeaning(MEAN_PRESS, uinput.KEY_DOWN),
-
   # example of french stuff
 
   "esperluette": CharMeaning(MEAN_PRESSU, u"&"),

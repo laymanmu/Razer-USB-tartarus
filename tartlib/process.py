@@ -24,16 +24,30 @@ class TartDataProcessor():
     ''' Process raw data from Tartarus '''
 
     data = data.tolist()
-    
-    if data == self.RELEASE_COMBO:
+
+    # Any all-zero packet means the buttons were released. The canonical
+    # packet is HARDWARE_MAPPING_RELEASE_COMBO, but shorter reads are fine too.
+    if not any(data):
       debugMessage( "User released all buttons" )
+      self.old_presses = ""
       return 0
 
-    pressed_keys = [hardware_mapping_normal[i] for i in data[2:] if i != 0]
+    pressed_keys = []
+    for code in data[2:]:
+      if code == 0:
+        continue
+      key = hardware_mapping_normal.get(code)
+      if key is None:
+        debugMessage( "Unknown key code: %s" % code )
+        continue
+      pressed_keys.append(key)
 
     if data[0] != 0:
-      pressed_special_keys = hardware_mapping_special[data[0]]
-      pressed_keys.append(pressed_special_keys)
+      special_key = hardware_mapping_special.get(data[0])
+      if special_key is None:
+        debugMessage( "Unknown special key code: %s" % data[0] )
+      else:
+        pressed_keys.append(special_key)
 
     pressed_keys = '-'.join(pressed_keys)
     debugMessage( "User is pressing keys: %s" %  pressed_keys)

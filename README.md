@@ -4,11 +4,18 @@ Using the Razer Tartarus Chroma on Linux
 OpenRazer tools didn't work like I wanted to so I made my own script to interact with the Razer Tartarus Chroma.
 
 ## Usage
-* This should about fix deps:
-`pip install python-uinput pyusb`
+* Install dependencies in a virtual environment:
+  `python3 -m venv venv && venv/bin/pip install python-uinput pyusb`
+* Grant your user access to the USB device. Either run the script with `sudo venv/bin/python run.py`, or create `/etc/udev/rules.d/99-tartarus.rules` with:
+
+  ```
+  SUBSYSTEM=="usb", ATTR{idVendor}=="1532", ATTR{idProduct}=="0208", GROUP="<your group>", MODE="0660", TAG+="uaccess"
+  ```
+
+  then run `sudo udevadm control --reload-rules && sudo udevadm trigger` and replug the device.
 * Change configuration, see below
 * Plug in Tartarus, run script:
-`sudo python run.py`
+  `venv/bin/python run.py`
 * If you're done, press 12-13-14-15-[top thumb button] at the same time to quit
 
 Run the usbreset.c program if your device starts acting weird.

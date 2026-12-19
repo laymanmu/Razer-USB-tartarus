@@ -1,40 +1,46 @@
-#!/usr/bin/python
-from tartlib.usbkernel import *
+#!/usr/bin/env python3
+import usb.core
+
+from tartlib.usbkernel import getDevice, claimInterface, releaseDevice
 from tartlib.process import TartDataProcessor
 
+VENDOR_ID = 0x1532    # Razer
+PRODUCT_ID = 0x0208   # Tartarus Chroma
+
+
+dev = None
+interface_claimed = False
+detached = False
 
 try:
   # Get the device and claim it from the kernel
-  dev = getDevice(0x1532, 0x0208) # 0x1532 = razer, 0x0208 = tartarus
-  claimInterface(dev)
-  endpoint = dev[0][(0,0)][0]
+  dev = getDevice(VENDOR_ID, PRODUCT_ID)
+  detached = claimInterface(dev)
+  interface_claimed = True
+  endpoint = dev[0][(0, 0)][0]
 
   # Initialize the processor and output device
   processor = TartDataProcessor()
-  
-
-except Exception as e:
-  raise
-
-try:
 
   while True:
-
     try:
-
-      data = dev.read(endpoint.bEndpointAddress,endpoint.wMaxPacketSize)
-      ret = processor.processData(data)
-
-      if ret == -1:
+      data = dev.read(endpoint.bEndpointAddress, endpoint.wMaxPacketSize)
+      if processor.processData(data) == -1:
         break
 
     except usb.core.USBError as e:
-      if e.args == ('Operation timed out',):
+      # pyusb raises USBTimeoutError (errno 110) when no button is pressed.
+      # Older pyusb versions only set the message, so accept both forms.
+      if e.errno == 110 or 'timed out' in str(e).lower():
         continue
-
-except:
-  raise
+      print("USB error: %s" % e)
+      break
 
 finally:
-  if dev is not None:
-    releaseDevice(dev)
+  # Only reattach the driver if we actually detached it, and never let a
+  # cleanup failure hide the original exception.
+  if interface_claimed:
+    try:
+      releaseDevice(dev, detached=detached)
+    except Exception as e:
+      print("Could not release device cleanly: %s" % e)
